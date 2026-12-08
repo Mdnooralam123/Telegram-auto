@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Telegram daily bot</title>
+<style>
+:root{--ink:#fff;--muted:#c9d6ff;--acc:#7a5cff;--acc2:#3ad8ff;--ok:#7dffb3;--no:#ff8fa3}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 50% 0,#2b3a8f 0,#0c1233 60%,#05071c 100%);padding:18px 14px 50px;min-height:100vh}
+h1{font-size:21px;margin:6px 0 14px}h2{margin:0 0 6px;font-size:16px}
+.card{background:#ffffff14;border:1px solid #ffffff2e;border-radius:20px;padding:16px;margin:0 auto 14px;max-width:560px}
+label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:10px 0 5px}
+input{width:100%;padding:13px;border-radius:14px;border:1px solid #ffffff38;background:#00000040;color:#fff;font:600 16px system-ui;outline:none}
+button{width:100%;margin-top:10px;padding:14px;border:0;border-radius:16px;font:800 16px system-ui;color:#0b1020;background:linear-gradient(135deg,var(--acc2),#9d8cff)}
+button.g{background:#ffffff26;color:#fff}button.r{background:linear-gradient(135deg,#ff6b8a,#ff3d6e);color:#fff}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.msg{margin-top:10px;font-weight:700;font-size:14px;min-height:18px;word-break:break-word}.ok{color:var(--ok)}.no{color:var(--no)}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px}
+</style></head><body>
+<h1>🤖 Telegram daily bot</h1>
+<div class="card"><h2>Admin token</h2><input id="tok" type="password" placeholder="admin token">
+<button class="g" onclick="saveTok()">Save</button><div class="msg" id="tm"></div></div>
+
+<div class="card"><h2>1) Telegram login (sirf ek baar)</h2>
+<label>Phone number (country code ke saath)</label><input id="ph" placeholder="+919876543210">
+<button onclick="sendCode()">Code mangao</button>
+<label>Telegram ka code</label><input id="cd" inputmode="numeric" placeholder="12345">
+<label>2-step password (agar laga ho)</label><input id="pw" type="password" placeholder="optional">
+<button onclick="login()">Login karo</button><div class="msg" id="lm"></div></div>
+
+<div class="card"><h2>2) Bot aur time</h2>
+<label>Bot ka username</label><input id="bot" value="FreeFireLikesApp">
+<label>Bhejna kya hai (UID)</label><input id="msg" value="9029219209">
+<div class="row"><div><label>Roz kitne baje (24h)</label><input id="tm2" value="09:00"></div><div><label>Kitne din (max 60)</label><input id="dy" type="number" value="30"></div></div>
+<label>Time zone</label><input id="tz" value="Asia/Kolkata">
+<button onclick="saveCfg()">💾 Save aur Telegram par queue karo</button>
+<div class="row"><button class="g" onclick="call('/api/tg/now')">▶ Abhi bhejo</button><button class="g" onclick="status()">📋 Queue dekho</button></div>
+<div class="row"><button class="g" onclick="call('/api/tg/schedule')">🔄 Queue theek karo</button><button class="r" onclick="call('/api/tg/clear')">🗑 Queue hatao</button></div>
+<div class="msg" id="cm"></div>
+<div class="note">Message Telegram ke server par queue hota hai (jaise "Schedule Message"), isliye tumhara phone band ho tab bhi us time par jata hai. Ye page roz apne aap queue ko aage badhata rehta hai.</div></div>
+<div class="card"><button class="r" onclick="if(confirm('Telegram login hata du?'))call('/api/tg/logout','lm')">Telegram login hatao</button></div>
+<script>
+const $=id=>document.getElementById(id);const T=()=>localStorage.getItem("mtok")||"";
+function saveTok(){localStorage.setItem("mtok",$("tok").value.trim());$("tok").value="";$("tm").textContent="Token save ho gaya";$("tm").className="msg ok"}
+if(T()){$("tm").textContent="Token saved hai";$("tm").className="msg ok"}
+function show(id,r){const m=$(id);m.textContent=r.message||JSON.stringify(r);m.className="msg "+(r.ok?"ok":"no")}
+async function api(p,body){if(!T())return{ok:false,message:"Pehle upar admin token save karo"};try{const r=await fetch(p,{method:body===undefined?"GET":"POST",headers:{"Content-Type":"application/json","x-admin-token":T()},body:body===undefined?undefined:JSON.stringify(body)});return await r.json()}catch(e){return{ok:false,message:"Network error: "+e.message}}}
+async function sendCode(){show("lm",{ok:true,message:"Code mangwa raha hoon..."});show("lm",await api("/api/tg/code",{phone:$("ph").value.trim()}))}
+async function login(){const r=await api("/api/tg/login",{code:$("cd").value.trim(),password:$("pw").value});show("lm",r)}
+async function saveCfg(){show("cm",{ok:true,message:"Queue ban rahi hai (kuch second lagte hain)..."});show("cm",await api("/api/tg/config",{bot:$("bot").value.trim(),msg:$("msg").value.trim(),time:$("tm2").value.trim(),days:Number($("dy").value),tz:$("tz").value.trim()}))}
+async function call(p,id){show(id||"cm",{ok:true,message:"Ho raha hai..."});show(id||"cm",await api(p,{}))}
+async function status(){const r=await api("/api/tg/status");if(r.config){$("bot").value=r.config.bot;$("msg").value=r.config.msg;$("tm2").value=r.config.time;$("dy").value=r.config.days;$("tz").value=r.config.tz}
+ show("cm",r.ok?{ok:true,message:(r.logged_in?"Telegram login hai. ":"Telegram login nahi hua. ")+(r.logged_in?"Queue me "+r.queued+" message. Agle: "+(r.next||[]).join(", "):"")}:r)}
+</script></body></html>
